@@ -57,18 +57,18 @@ Délai de règlement : 10/06/2026. Merci pour votre fidélité.`,
     simulatedResponse: {
       "ecritures": [
         {
-          "compte": "626",
+          "compte": "628",
           "libelle": "Frais de télécommunications",
           "debit": 80000,
           "credit": 0,
           "libelle_operation": "Abonnement Internet Fibre Pro MTN suiv. Facture FACT-2026-88192"
         },
         {
-          "compte": "4452",
-          "libelle": "TVA récupérable sur achats (Bénin 18%)",
+          "compte": "4454",
+          "libelle": "TVA récupérable sur services extérieurs (Bénin 18%)",
           "debit": 14400,
           "credit": 0,
-          "libelle_operation": "TVA sur achat fact. FACT-2026-88192"
+          "libelle_operation": "TVA sur service fact. FACT-2026-88192"
         },
         {
           "compte": "4011111132",
@@ -112,8 +112,8 @@ Total Toutes Taxes Comprises (TTC) :                      59 000 FCFA`,
     simulatedResponse: {
       "ecritures": [
         {
-          "compte": "6051",
-          "libelle": "Achats d'eau et d'électricité",
+          "compte": "6052",
+          "libelle": "Achats d'électricité",
           "debit": 50000,
           "credit": 0,
           "libelle_operation": "Consommation électricité SBEE suiv. Facture ELEC-2026-00481"
@@ -166,7 +166,7 @@ Total Toutes Taxes Comprises (TTC) :                      37 760 FCFA`,
       "ecritures": [
         {
           "compte": "6051",
-          "libelle": "Achats d'eau et d'électricité",
+          "libelle": "Achats d'eau",
           "debit": 32000,
           "credit": 0,
           "libelle_operation": "Consommation eau SONEB suiv. Facture EAU-2026-09283"
@@ -687,11 +687,13 @@ function App() {
 
 Votre rôle est d'analyser le texte d'une facture commerciale pseudonymisée et de générer l'écriture comptable correspondante sous forme de JSON strict.
 
-### Instructions d'imputation SYSCOHADA :
+### Instructions d'imputation SYSCOHADA (nomenclature OHADA — NE PAS confondre avec le Plan Comptable Général français) :
 1. **Achats de marchandises** : Utiliser le compte débit '601' (Achats de marchandises).
-2. **Prestations de services / Transports** : Utiliser les comptes de classe 62 (ex: 626 pour les télécommunications) ou 63 (Autres services extérieurs).
-3. **Achats Eau/Électricité** : Utiliser le compte '6051' (Achats d'eau et d'électricité).
-4. **TVA Béninoise** : La TVA au Bénin est de 18%. Utiliser le compte débit '4452' (TVA récupérable sur achats de biens et services).
+2. **Achats Eau/Électricité** (fournitures non stockables, classe 60) : Utiliser '6051' (Eau) ou '6052' (Électricité).
+3. **Services extérieurs** (classe 62/63) : Utiliser le compte SYSCOHADA correspondant à la NATURE du service. En particulier, pour les **télécommunications** (téléphone, internet, fibre), utiliser le compte **'628' (Frais de télécommunications)**. ⚠️ Ne JAMAIS utiliser '626' pour les télécommunications : en SYSCOHADA, '626' = « Études, recherches et documentation ». Le compte '626' « Frais postaux et de télécommunications » appartient au Plan Comptable Général FRANÇAIS, qui ne s'applique pas ici.
+4. **TVA Béninoise (18%)** — choisir le compte de TVA récupérable selon la nature de la dépense sous-jacente :
+   - Si la charge est un **achat de biens / fournitures** (classe 60 : marchandises, eau, électricité) → compte débit **'4452'** (TVA récupérable sur achats).
+   - Si la charge est un **service extérieur** (classe 62/63 : télécommunications, transport, locations, honoraires…) → compte débit **'4454'** (TVA récupérable sur services extérieurs et autres charges).
 5. **Comptes de tiers (Fournisseurs/Clients)** : Utilisez les comptes auxiliaires spécifiques indiqués ci-dessous dans la section PLAN COMPTABLE AUXILIAIRE.
 6. **Double entrée & Équilibre Débit/Crédit** : Générer exactement les lignes de journal comptable réelles. Le total des débits doit être strictement égal au total des crédits.
 
@@ -1516,7 +1518,7 @@ Format de sortie attendu :
                           </div>
                           <div className="flex gap-3 items-start">
                             <span className="h-5 w-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[10px] font-black shrink-0 mt-0.5">2</span>
-                            <p><strong className="text-slate-900">Ressort SYSCOHADA :</strong> L'IA impute les charges (605, 626, etc.) et isole la TVA béninoise (18% sur le compte 4452) avec équilibrage parfait.</p>
+                            <p><strong className="text-slate-900">Ressort SYSCOHADA :</strong> L'IA impute les charges (601, 605, 628, etc.) et isole la TVA béninoise à 18% sur le compte de TVA récupérable adéquat (4452 pour les achats de biens, 4454 pour les services extérieurs), avec équilibrage parfait.</p>
                           </div>
                         </div>
                       </motion.div>
@@ -1660,7 +1662,17 @@ Format de sortie attendu :
                                   >
                                     <h5 className="font-extrabold text-blue-800 mb-2 uppercase tracking-wide text-xs">Rapport d'Auditeur Comptable IA :</h5>
                                     <p className="leading-relaxed text-sm text-slate-700">
-                                      L'écriture comptable d'achat est correctement balancée (Débit = Crédit = {finalEcritures.reduce((acc, curr) => acc + Number(curr.credit || 0), 0).toLocaleString("fr-FR")} FCFA). La TVA béninoise de 18% a été calculée et isolée dans le compte <strong>4452 (État, TVA récupérable sur achats)</strong>. L'imputation utilise la nomenclature SYSCOHADA révisée 2018 avec les comptes auxiliaires spécifiques configurés dans votre plan comptable.
+                                      {(() => {
+                                        const total = finalEcritures.reduce((acc, curr) => acc + Number(curr.credit || 0), 0).toLocaleString("fr-FR");
+                                        const tva = finalEcritures.find((e) => String(e.compte).startsWith("445"));
+                                        const tvaCompte = tva ? tva.compte : "445";
+                                        const tvaLib = tva && String(tva.compte) === "4454"
+                                          ? "État, TVA récupérable sur services extérieurs"
+                                          : "État, TVA récupérable sur achats";
+                                        return (
+                                          <>L'écriture comptable est correctement balancée (Débit = Crédit = {total} FCFA). La TVA béninoise de 18% a été calculée et isolée dans le compte <strong>{tvaCompte} ({tvaLib})</strong>. L'imputation utilise la nomenclature SYSCOHADA révisée 2018 avec les comptes auxiliaires spécifiques configurés dans votre plan comptable.</>
+                                        );
+                                      })()}
                                     </p>
                                   </motion.div>
                                 )}
